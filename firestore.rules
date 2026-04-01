@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "xanderfrostinc@gmail.com" && request.auth.token.email_verified == true));
+    }
+    function isGroupAdmin(groupId) {
+      let group = get(/databases/$(database)/documents/groupChats/$(groupId)).data;
+      return isAuthenticated() && (request.auth.uid == group.adminId || (group.admins != null && request.auth.uid in group.admins));
+    }
+    function isPublicGroupAdmin(groupId) {
+      let group = get(/databases/$(database)/documents/publicGroups/$(groupId)).data;
+      return isAuthenticated() && (request.auth.uid == group.adminId || (group.admins != null && request.auth.uid in group.admins));
+    }
+    function isBlocked(userId) {
+      let user = get(/databases/$(database)/documents/users/$(userId)).data;
+      return isAuthenticated() && ('blockedUsers' in user && request.auth.uid in user.blockedUsers);
+    }
+    function hasBlocked(userId) {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return isAuthenticated() && ('blockedUsers' in me && userId in me.blockedUsers);
+    }
+    function canInteract(userId) {
+      return isAuthenticated() && !isBlocked(userId) && !hasBlocked(userId);
+    }
+    function isValidUser(data) {
+      return data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 50 &&
+             data.interests is list && data.interests.size() <= 20 &&
+             data.coins is number && data.gems is number;
+    }
+    function isValidMessage(data) {
+      return (data.content is string || data.encryptedContent is string) &&
+             data.senderId is string &&
+             data.type in ['text', 'voice'];
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && 
+                    request.resource.data.role == resource.data.role) ||
+                    (isAuthenticated() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen'])) ||
+                    (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['theme', 'blockedUsers', 'isVerified', 'isPaired', 'pairedWith', 'occupation', 'education', 'gamingAchievements', 'favoriteMedia', 'bio', 'interests', 'publicKey', 'role']));
+      allow delete: if false;
+    }
+
+    match /chats/{chatId}/messages/{messageId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.senderId || request.auth.uid == resource.data.receiverId);
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.senderId;
+      allow update: if isAuthenticated() && (
+        (request.auth.uid == resource.data.senderId && request.resource.data.diff(resource.data).affectedKeys().hasAny(['content', 'encryptedContent', 'iv', 'isEdited', 'isDeleted', 'isPinned', 'reactions'])) ||
+        (request.auth.uid == resource.data.receiverId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'isPinned', 'reactions']))
+      );
+      allow delete: if isAuthenticated() && request.auth.uid == resource.data.senderId;
+    }
+
+    match /groupChats/{groupId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.members;
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.adminId;
+      allow update: if isAuthenticated() && (
+        (request.auth.uid in resource.data.members && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])) ||
+        isGroupAdmin(groupId)
+      );
+    }
+
+    match /groupChats/{groupId}/messages/{messageId} {
+      allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/groupChats/$(groupId)).data.members;
+      allow create: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/groupChats/$(groupId)).data.members;
+      allow update: if isAuthenticated() && (
+        (request.auth.uid == resource.data.senderId && request.resource.data.diff(resource.data).affectedKeys().hasAny(['content', 'encryptedContent', 'iv', 'isEdited', 'isDeleted', 'isPinned', 'reactions'])) ||
+        (isGroupAdmin(groupId) && request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPinned', 'reactions', 'isDeleted'])) ||
+        (request.auth.uid in get(/databases/$(database)/documents/groupChats/$(groupId)).data.members && request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPinned', 'reactions']))
+      );
+    }
+
+    match /publicGroups/{groupId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) && !(request.auth.uid in resource.data.bannedUsers)) ||
+        isPublicGroupAdmin(groupId)
+      );
+    }
+
+    match /calls/{callId} {
+      allow read: if isAuthenticated() && (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.callerId == request.auth.uid;
+      allow update: if isAuthenticated() && (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow delete: if isAuthenticated() && (resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+    }
+
+    match /friendRequests/{requestId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.fromId || request.auth.uid == resource.data.toId);
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.fromId && canInteract(request.resource.data.toId);
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.toId || request.auth.uid == resource.data.fromId);
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.fromId || request.auth.uid == resource.data.toId);
+    }
+
+    match /friendships/{friendshipId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.uids;
+      allow create: if isAuthenticated(); // Logic to create friendship on request acceptance
+      allow delete: if isAuthenticated() && request.auth.uid in resource.data.uids;
+    }
+
+    match /memories/{memoryId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId);
+    }
+
+    match /couples/{coupleId} {
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.uids);
+      allow create: if isAuthenticated() && (request.auth.uid in request.resource.data.uids);
+      allow update: if isAuthenticated() && (request.auth.uid in resource.data.uids);
+    }
+  }
+}

@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Core user data including niche interests and currency.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "interests": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Niche behavioral data (Tabletop RPGs, Obscure Cinema, Linux Rice)."
+        },
+        "coins": { "type": "integer", "description": "Soft currency for quests." },
+        "gems": { "type": "integer", "description": "Hard currency for skins/mystery scrolls." },
+        "isPaired": { "type": "boolean" },
+        "pairedWith": { "type": "string", "description": "UID of the paired user." },
+        "theme": { "type": "string", "description": "Custom theme settings." },
+        "publicKey": { "type": "string", "description": "ECDH Public Key for E2EE." },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "role": { "type": "string", "enum": ["regular", "premium", "admin"] },
+        "isVerified": { "type": "boolean", "default": false },
+        "blockedUsers": { "type": "array", "items": { "type": "string" } },
+        "occupation": { "type": "string" },
+        "education": { "type": "string" },
+        "gamingAchievements": {
+          "type": "object",
+          "properties": {
+            "steam": { "type": "string" },
+            "psn": { "type": "string" },
+            "xbox": { "type": "string" }
+          }
+        },
+        "favoriteMedia": {
+          "type": "object",
+          "properties": {
+            "movies": { "type": "array", "items": { "type": "string" } },
+            "books": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      },
+      "required": ["uid", "displayName", "interests"]
+    },
+    "Match": {
+      "title": "Match Resonance",
+      "description": "Calculated resonance between two users.",
+      "type": "object",
+      "properties": {
+        "users": { "type": "array", "items": { "type": "string" } },
+        "resonanceScore": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "active", "paired"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Message": {
+      "title": "Encrypted Message",
+      "description": "E2EE message between paired users.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "encryptedContent": { "type": "string" },
+        "iv": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "voice"], "default": "text" },
+        "replyTo": { "type": "string" },
+        "replyContent": { "type": "string" },
+        "isPinned": { "type": "boolean", "default": false },
+        "isEdited": { "type": "boolean", "default": false },
+        "isDeleted": { "type": "boolean", "default": false },
+        "isRead": { "type": "boolean", "default": false },
+        "reactions": { "type": "object", "description": "Emoji reactions mapped to lists of user IDs." },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "GroupChat": {
+      "title": "Group Chat",
+      "description": "A private group chat room.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "adminId": { "type": "string" },
+        "admins": { "type": "array", "items": { "type": "string" }, "description": "List of group admins." },
+        "bannedUsers": { "type": "array", "items": { "type": "string" }, "description": "List of banned user IDs." },
+        "encryptedGroupKeys": { "type": "object", "description": "Group key encrypted for each member." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "customTheme": { "type": "string" }
+      }
+    },
+    "GroupMessage": {
+      "title": "Group Message",
+      "description": "E2EE message in a group chat.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "encryptedContent": { "type": "string" },
+        "iv": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "voice"], "default": "text" },
+        "replyTo": { "type": "string" },
+        "replyContent": { "type": "string" },
+        "isPinned": { "type": "boolean", "default": false },
+        "isEdited": { "type": "boolean", "default": false },
+        "isDeleted": { "type": "boolean", "default": false },
+        "reactions": { "type": "object", "description": "Emoji reactions mapped to lists of user IDs." },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PublicGroup": {
+      "title": "Public Group Chat",
+      "description": "A discoverable group chat room.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "adminId": { "type": "string" },
+        "admins": { "type": "array", "items": { "type": "string" } },
+        "bannedUsers": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "customTheme": { "type": "string" }
+      }
+    },
+    "Call": {
+      "title": "Video Call",
+      "description": "WebRTC signaling for video calls.",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "offer": { "type": "object" },
+        "answer": { "type": "object" },
+        "status": { "type": "string", "enum": ["calling", "active", "ended"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "FriendRequest": {
+      "title": "Friend Request",
+      "description": "A request to connect with another user.",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "toId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "A connection between two users.",
+      "type": "object",
+      "properties": {
+        "uids": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PairRequest": {
+      "title": "Pair Request",
+      "description": "A request to pair accounts as a couple.",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "toId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Memory": {
+      "title": "Shared Memory",
+      "description": "A shared note or photo in a couple's vault.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string", "description": "Sorted UIDs joined by underscore." },
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Couple": {
+      "title": "Couple Shared State",
+      "description": "Synchronized state for paired accounts.",
+      "type": "object",
+      "properties": {
+        "uids": { "type": "array", "items": { "type": "string" } },
+        "sharedMood": { "type": "string", "default": "Celestial" },
+        "currentMusic": { "type": "object" },
+        "lastPulse": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/verifications/{userId}": { "schema": "object", "description": "Verification codes" },
+    "/pairRequests/{requestId}": { "schema": "PairRequest", "description": "Couple pairing requests" },
+    "/matches/{matchId}": { "schema": "Match", "description": "Match resonance data" },
+    "/chats/{chatId}": { "schema": "ChatMetadata", "description": "P2P chat metadata" },
+    "/chats/{chatId}/messages/{messageId}": { "schema": "Message", "description": "Encrypted chat messages" },
+    "/chats/{chatId}/typing/{userId}": { "schema": "object", "description": "Typing indicators" },
+    "/groupChats/{groupId}/typing/{userId}": { "schema": "object", "description": "Typing indicators" },
+    "/publicGroups/{groupId}/typing/{userId}": { "schema": "object", "description": "Typing indicators" },
+    "/friendRequests/{requestId}": { "schema": "FriendRequest", "description": "Friend requests" },
+    "/friendships/{friendshipId}": { "schema": "Friendship", "description": "User connections" },
+    "/publicGroups/{groupId}": { "schema": "PublicGroup", "description": "Discoverable group chats" },
+    "/memories/{memoryId}": { "schema": "Memory", "description": "Shared couple memories" },
+    "/couples/{coupleId}": { "schema": "Couple", "description": "Shared couple state" }
+  }
+}

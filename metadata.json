@@ -1,0 +1,8 @@
+{
+  "name": "Twinly",
+  "description": "A revolutionary social/dating ecosystem for nerds, gamers, and introverts featuring Celestial Neo-Victorian and Cyberpunk aesthetics.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
